@@ -9,6 +9,8 @@
 
 #define LIBYARA_NAME "rz_yara"
 
+static RzYaraMeta *g_yara_metadata = NULL;
+
 #undef RZ_API
 #define RZ_API static
 #undef RZ_IPI
@@ -553,12 +555,8 @@ RZ_IPI RzCmdStatus yara_command_folder_handler(RzCore *core, int argc, const cha
 }
 
 static inline RzYaraMeta *get_yara_metadata(RzCore *core) {
-	bool found = false;
-	RzYaraMeta * meta = (RzYaraMeta *)ht_sp_find(core->plugin_contexts, LIBYARA_NAME, &found);
-	if (!found) {
-		return NULL;
-	}
-	return meta;
+	(void)core;
+	return g_yara_metadata;
 }
 
 RZ_IPI RzCmdStatus yara_command_create_handler(RzCore *core, int argc, const char **argv) {
@@ -934,12 +932,13 @@ RZ_IPI RzCmdStatus yara_command_metadata_remove_handler(RzCore *core, int argc, 
 	return RZ_CMD_STATUS_OK;
 }
 
-RZ_IPI bool yara_plugin_init(RzCore *core, RZ_OUT void **user) {
+RZ_IPI bool yara_plugin_init(RzCore *core) {
 	RzYaraMeta *yara_metadata = rz_yara_metadata_new();
 	if (!yara_metadata) {
 		YARA_ERROR("cannot allocate metadata hashmap\n");
 		return false;
 	}
+	g_yara_metadata = yara_metadata;
 
 	RzCmd *rcmd = core->rcmd;
 	RzConfig *cfg = core->config;
@@ -1019,15 +1018,13 @@ RZ_IPI bool yara_plugin_init(RzCore *core, RZ_OUT void **user) {
 		return false;
 	}
 
-	*user = yara_metadata;
 	return true;
 }
 
-RZ_IPI bool yara_plugin_fini(RzCore *core, void *user) {
-	RzYaraMeta *yara_metadata = (RzYaraMeta *)user;
-
+RZ_IPI bool yara_plugin_fini(RzCore *core) {
 	yr_finalize();
-	ht_ss_free(yara_metadata);
+	ht_ss_free(g_yara_metadata);
+	g_yara_metadata = NULL;
 	RzCmd *cmd = core->rcmd;
 	RzCmdDesc* desc = rz_cmd_get_desc(cmd, "yara");
 	return rz_cmd_desc_remove(cmd, desc);
